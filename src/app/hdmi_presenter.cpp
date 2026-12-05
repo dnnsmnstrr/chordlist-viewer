@@ -49,6 +49,10 @@ constexpr uint32_t kBackground = 0x101820;
 constexpr uint32_t kText = 0xE7EDF2;
 constexpr uint32_t kMuted = 0x9FB3C8;
 constexpr uint32_t kAccent = 0xF4C95D;
+constexpr uint32_t kLightBackground = 0xFFFFFF;
+constexpr uint32_t kLightText = 0x18212B;
+constexpr uint32_t kLightMuted = 0x526273;
+constexpr uint32_t kLightAccent = 0x8A5A00;
 
 lv_obj_t* create_label(lv_obj_t* parent, const lv_font_t* font, uint32_t color) {
     auto* label = lv_label_create(parent);
@@ -281,32 +285,38 @@ bool HdmiPresenter::initialize_layout() {
     const int32_t margin = static_cast<int32_t>(std::lround(48.0F * scale_));
     const int32_t top = static_cast<int32_t>(std::lround(24.0F * scale_));
     const int32_t title_height = static_cast<int32_t>(std::lround(56.0F * scale_));
+    const int32_t content_width = width_ - margin * 2;
+    const int32_t title_width = content_width * 60 / 100;
+    const int32_t header_gap = static_cast<int32_t>(std::lround(12.0F * scale_));
     const int32_t artist_y = top + title_height + static_cast<int32_t>(6.0F * scale_);
     const int32_t artist_height = static_cast<int32_t>(std::lround(24.0F * scale_));
-    const int32_t chords_y = artist_y + artist_height + static_cast<int32_t>(8.0F * scale_);
     const int32_t chords_height = static_cast<int32_t>(std::lround(25.0F * scale_));
-    const int32_t rule_y = chords_y + chords_height + static_cast<int32_t>(12.0F * scale_);
+    const int32_t chords_y = top + (title_height - chords_height) / 2;
+    const int32_t chords_x = margin + title_width + header_gap;
+    const int32_t chords_width = width_ - margin - chords_x;
+    const int32_t rule_y = artist_y + artist_height + static_cast<int32_t>(12.0F * scale_);
 
     title_label_ = create_label(screen_, title_font_, kAccent);
     lv_obj_set_pos(title_label_, margin, top);
-    lv_obj_set_size(title_label_, width_ - margin * 2, title_height);
+    lv_obj_set_size(title_label_, title_width, title_height);
 
     artist_label_ = create_label(screen_, meta_font_, kMuted);
     lv_obj_set_pos(artist_label_, margin, artist_y);
     lv_obj_set_size(artist_label_, width_ - margin * 2, artist_height);
 
     chords_label_ = create_label(screen_, meta_font_, kAccent);
-    lv_obj_set_pos(chords_label_, margin, chords_y);
-    lv_obj_set_size(chords_label_, width_ - margin * 2, chords_height);
+    lv_obj_set_pos(chords_label_, chords_x, chords_y);
+    lv_obj_set_size(chords_label_, chords_width, chords_height);
+    lv_obj_set_style_text_align(chords_label_, LV_TEXT_ALIGN_RIGHT, 0);
 
-    auto* rule = lv_obj_create(screen_);
-    lv_obj_remove_style_all(rule);
-    lv_obj_set_pos(rule, margin, rule_y);
-    lv_obj_set_size(rule, width_ - margin * 2, std::max<int32_t>(1, static_cast<int32_t>(2 * scale_)));
-    lv_obj_set_style_bg_color(rule, lv_color_hex(0x304455), 0);
-    lv_obj_set_style_bg_opa(rule, LV_OPA_COVER, 0);
+    rule_ = lv_obj_create(screen_);
+    lv_obj_remove_style_all(rule_);
+    lv_obj_set_pos(rule_, margin, rule_y);
+    lv_obj_set_size(rule_, width_ - margin * 2, std::max<int32_t>(1, static_cast<int32_t>(2 * scale_)));
+    lv_obj_set_style_bg_color(rule_, lv_color_hex(0x304455), 0);
+    lv_obj_set_style_bg_opa(rule_, LV_OPA_COVER, 0);
 
-    const int32_t lyrics_top = rule_y + static_cast<int32_t>(22.0F * scale_);
+    const int32_t lyrics_top = rule_y + static_cast<int32_t>(20.0F * scale_);
     const int32_t footer_y = height_ - static_cast<int32_t>(32.0F * scale_);
     const int32_t row_height = std::max<int32_t>(28, (footer_y - lyrics_top) /
                                                        static_cast<int32_t>(lyric_labels_.size()));
@@ -330,6 +340,25 @@ void HdmiPresenter::update(const SongPresentationState& state) {
     last_state_ = state;
     if (!display_ || !screen_) return;
     render(state);
+}
+
+void HdmiPresenter::toggle_light_mode() {
+    if (!display_ || !screen_) return;
+    light_mode_ = !light_mode_;
+    const uint32_t background = light_mode_ ? kLightBackground : kBackground;
+    const uint32_t text = light_mode_ ? kLightText : kText;
+    const uint32_t muted = light_mode_ ? kLightMuted : kMuted;
+    const uint32_t accent = light_mode_ ? kLightAccent : kAccent;
+    lv_obj_set_style_bg_color(screen_, lv_color_hex(background), 0);
+    lv_obj_set_style_text_color(title_label_, lv_color_hex(accent), 0);
+    lv_obj_set_style_text_color(artist_label_, lv_color_hex(muted), 0);
+    lv_obj_set_style_text_color(chords_label_, lv_color_hex(accent), 0);
+    lv_obj_set_style_text_color(footer_label_, lv_color_hex(muted), 0);
+    lv_obj_set_style_bg_color(rule_, lv_color_hex(light_mode_ ? 0xCAD3DC : 0x304455), 0);
+    for (auto* label : lyric_labels_) {
+        lv_obj_set_style_text_color(label, lv_color_hex(text), 0);
+    }
+    render(last_state_);
 }
 
 void HdmiPresenter::desktop_window_exposed() {
@@ -371,7 +400,18 @@ void HdmiPresenter::render(const SongPresentationState& state) {
             lv_label_set_text(lyric_labels_[row], "");
             continue;
         }
-        const auto markup = chordlist::markup_line(state.lines[line_index]);
+        auto markup = chordlist::markup_line(state.lines[line_index]);
+        if (light_mode_) {
+            auto replace_color = [&markup](const std::string& from, const std::string& to) {
+                size_t position = 0;
+                while ((position = markup.find(from, position)) != std::string::npos) {
+                    markup.replace(position, from.size(), to);
+                    position += to.size();
+                }
+            };
+            replace_color("#55D6A4", "#00805A");
+            replace_color("#F4C95D", "#8A5A00");
+        }
         lv_label_set_text(lyric_labels_[row], markup.c_str());
     }
 }

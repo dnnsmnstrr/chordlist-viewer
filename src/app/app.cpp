@@ -110,8 +110,10 @@ void persist_dark_mode_observer(lv_observer_t* observer, lv_subject_t* subject) 
 
 class ChordlistKeyRouter {
 public:
-    ChordlistKeyRouter(ChordlistViewer& viewer, viewmodel::BaseViewModel& view_model)
-        : viewer_(viewer), view_model_(view_model) {
+    ChordlistKeyRouter(ChordlistViewer& viewer,
+                       viewmodel::BaseViewModel& view_model,
+                       HdmiPresenter& hdmi_presenter)
+        : viewer_(viewer), view_model_(view_model), hdmi_presenter_(hdmi_presenter) {
         repeat_timer_ = lv_timer_create(repeat_timer_cb, 115, this);
         if (repeat_timer_) lv_timer_pause(repeat_timer_);
         platform::set_global_key_listener(global_key_listener, this);
@@ -133,6 +135,10 @@ private:
         if (viewer_.search_input_active()) {
             if (long_pressed) return true;
             return viewer_.handle_search_input(key);
+        }
+        if (key == 'l' || key == 'L') {
+            if (!long_pressed) hdmi_presenter_.toggle_light_mode();
+            return true;
         }
         if (viewer_.showing_song() && (key == 'r' || key == 'R' || key == '-')) {
             if (!long_pressed) viewer_.adjust_auto_scroll_speed(false);
@@ -260,6 +266,7 @@ private:
 
     ChordlistViewer& viewer_;
     viewmodel::BaseViewModel& view_model_;
+    HdmiPresenter& hdmi_presenter_;
     uint32_t pending_back_key_{0};
     uint32_t repeat_key_{0};
     lv_timer_t* repeat_timer_{nullptr};
@@ -386,7 +393,7 @@ int Application::run() {
         hdmi_presenter.update(state);
     });
     lv_screen_load(viewer.create_screen());
-    ChordlistKeyRouter key_router(viewer, view_model);
+    ChordlistKeyRouter key_router(viewer, view_model, hdmi_presenter);
 
     DarkModePersistence dark_mode_persistence{user_config_path, view_model.is_dark_mode()};
     auto* dark_mode_observer = lv_subject_add_observer(view_model.dark_mode_subject(),

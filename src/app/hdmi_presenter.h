@@ -35,6 +35,7 @@ public:
     HdmiPresenter& operator=(const HdmiPresenter&) = delete;
 
     void update(const SongPresentationState& state);
+    void toggle_light_mode();
     bool active() const;
     void desktop_window_exposed();
 
@@ -57,14 +58,16 @@ private:
     lv_obj_t* title_label_{nullptr};
     lv_obj_t* artist_label_{nullptr};
     lv_obj_t* chords_label_{nullptr};
+    lv_obj_t* rule_{nullptr};
     lv_obj_t* footer_label_{nullptr};
-    std::array<lv_obj_t*, 8> lyric_labels_{};
+    std::array<lv_obj_t*, 9> lyric_labels_{};
     const lv_font_t* title_font_{nullptr};
     const lv_font_t* meta_font_{nullptr};
     const lv_font_t* lyric_font_{nullptr};
     int32_t width_{0};
     int32_t height_{0};
     float scale_{1.0F};
+    bool light_mode_{false};
     SongPresentationState last_state_;
 #if USE_DESKTOP
     SDL_Window* desktop_window_{nullptr};
