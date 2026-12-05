@@ -26,6 +26,16 @@ set(APP_FRAMEBUFFER_DEVICE "" CACHE STRING "Optional fallback Linux framebuffer 
 set(APP_DRM_DEVICE "/dev/dri/card0" CACHE STRING "Linux DRM device path used when APP_USE_DRM=ON")
 set(APP_DRM_CONNECTOR_ID "-1" CACHE STRING "DRM connector id used when APP_USE_DRM=ON; -1 auto-selects")
 set(APP_USE_DRM OFF CACHE BOOL "Enable LVGL Linux DRM/KMS backend for embedded Linux builds")
+set(APP_ENABLE_HDMI_PRESENTER OFF CACHE BOOL "Show the current song on a connected HDMI display")
+if(USE_DESKTOP)
+    set(_APP_ENABLE_HDMI_SIMULATOR_DEFAULT ON)
+else()
+    set(_APP_ENABLE_HDMI_SIMULATOR_DEFAULT OFF)
+endif()
+set(APP_ENABLE_HDMI_SIMULATOR ${_APP_ENABLE_HDMI_SIMULATOR_DEFAULT} CACHE BOOL
+    "Show an HDMI presenter window in the desktop simulator")
+unset(_APP_ENABLE_HDMI_SIMULATOR_DEFAULT)
+set(APP_LIBDRM_HEADERS_DIR "" CACHE PATH "Optional directory containing the libdrm xf86drm headers")
 set(CM0_ALLOW_FETCH_DEPS ON CACHE BOOL "Allow downloading missing CM0 BSP/dependencies during cross builds")
 # Export compile commands
 # Used for IDE IntelliSense
@@ -195,6 +205,7 @@ else()
         find_path(${out_var}
             NAMES ${header_name}
             HINTS ${ARGN}
+            NO_CMAKE_FIND_ROOT_PATH
             NO_DEFAULT_PATH
         )
         set(${out_var} "${${out_var}}" PARENT_SCOPE)
@@ -220,14 +231,20 @@ else()
     endfunction()
 
     # Display backend, DRM is optional. All lookups stay inside the BSP sysroot.
-    if(APP_USE_DRM)
-        cm0_find_header(DRM_XF86_INCLUDE_DIR xf86drm.h
+    if(APP_USE_DRM OR APP_ENABLE_HDMI_PRESENTER)
+        set(DRM_XF86_HEADER_HINTS
+            "${APP_LIBDRM_HEADERS_DIR}"
             "${CM0_SYSROOT}/usr/include"
             "${CM0_SYSROOT}/usr/include/libdrm"
         )
+        if(NOT APP_LIBDRM_HEADERS_DIR)
+            list(REMOVE_AT DRM_XF86_HEADER_HINTS 0)
+        endif()
+        cm0_find_header(DRM_XF86_INCLUDE_DIR xf86drm.h
+            ${DRM_XF86_HEADER_HINTS}
+        )
         cm0_find_header(DRM_XF86_MODE_INCLUDE_DIR xf86drmMode.h
-            "${CM0_SYSROOT}/usr/include"
-            "${CM0_SYSROOT}/usr/include/libdrm"
+            ${DRM_XF86_HEADER_HINTS}
         )
         cm0_find_header(DRM_MODE_INCLUDE_DIR drm.h
             "${CM0_SYSROOT}/usr/include/drm"
@@ -236,13 +253,55 @@ else()
         )
         cm0_find_library(DRM_LIBRARY drm drm.so.2)
 
+        # Minimal BSP sysroots often ship libdrm.so.2 but omit the development
+        # symlink and xf86 headers. Fetch the matching public headers only when
+        # requested and not already present; the target still links the BSP's
+        # runtime library.
+        if((NOT DRM_XF86_INCLUDE_DIR OR NOT DRM_XF86_MODE_INCLUDE_DIR)
+           AND CM0_ALLOW_FETCH_DEPS
+           AND NOT APP_LIBDRM_HEADERS_DIR)
+            FetchContent_Declare(libdrm_headers
+                URL https://gitlab.freedesktop.org/mesa/drm/-/archive/libdrm-2.4.131/drm-libdrm-2.4.131.tar.gz
+                URL_HASH SHA256=5cbdcc32e45c86e070818856f9431a70ca71195ed04b1f2d89602967ae768fe4
+                DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+            )
+            FetchContent_GetProperties(libdrm_headers)
+            if(NOT libdrm_headers_POPULATED)
+                if(POLICY CMP0169)
+                    cmake_policy(PUSH)
+                    cmake_policy(SET CMP0169 OLD)
+                endif()
+                FetchContent_Populate(libdrm_headers)
+                if(POLICY CMP0169)
+                    cmake_policy(POP)
+                endif()
+            endif()
+            set(APP_LIBDRM_HEADERS_DIR "${libdrm_headers_SOURCE_DIR}" CACHE PATH
+                "Optional directory containing the libdrm xf86drm headers" FORCE)
+            set(APP_LIBDRM_HEADERS_DIR "${libdrm_headers_SOURCE_DIR}")
+            cm0_find_header(DRM_XF86_INCLUDE_DIR xf86drm.h
+                "${APP_LIBDRM_HEADERS_DIR}"
+            )
+            cm0_find_header(DRM_XF86_MODE_INCLUDE_DIR xf86drmMode.h
+                "${APP_LIBDRM_HEADERS_DIR}"
+            )
+        endif()
+
+        if(NOT DRM_LIBRARY)
+            find_file(DRM_LIBRARY
+                NAMES libdrm.so.2
+                HINTS ${CM0_LIBRARY_HINTS}
+                NO_DEFAULT_PATH
+            )
+        endif()
+
         if(NOT DRM_XF86_INCLUDE_DIR
            OR NOT DRM_XF86_MODE_INCLUDE_DIR
            OR NOT DRM_MODE_INCLUDE_DIR
            OR NOT DRM_LIBRARY)
             message(FATAL_ERROR
-                "APP_USE_DRM=ON but libdrm headers/library were not found in BSP sysroot.\n"
-                "Provide them in ${CM0_SYSROOT} or disable with -DAPP_USE_DRM=OFF."
+                "DRM support was requested but libdrm headers/library were not found in BSP sysroot.\n"
+                "Provide them in ${CM0_SYSROOT}, or disable APP_USE_DRM and APP_ENABLE_HDMI_PRESENTER."
             )
         endif()
         cm0_add_imported_library(CM0::DRM "${DRM_LIBRARY}"
@@ -359,7 +418,7 @@ else()
         CM0::JPEG
         ZLIB::ZLIB
     )
-    if(APP_USE_DRM)
+    if(APP_USE_DRM OR APP_ENABLE_HDMI_PRESENTER)
         list(APPEND LVGL_INCLUDE_DIR
             ${DRM_XF86_INCLUDE_DIR}
             ${DRM_XF86_MODE_INCLUDE_DIR}
@@ -377,6 +436,7 @@ else()
         PUBLIC
             USE_DESKTOP=0
             APP_USE_DRM=$<BOOL:${APP_USE_DRM}>
+            APP_ENABLE_HDMI_PRESENTER=$<BOOL:${APP_ENABLE_HDMI_PRESENTER}>
     )
 
     # fix: issue of compiling lvgl on gcc >= 15.0
@@ -429,6 +489,7 @@ target_compile_definitions(${PROJECT_NAME}_platform
         APP_FRAMEBUFFER_DEVICE="${APP_FRAMEBUFFER_DEVICE}"
         APP_DRM_DEVICE="${APP_DRM_DEVICE}"
         APP_DRM_CONNECTOR_ID=${APP_DRM_CONNECTOR_ID}
+        APP_ENABLE_HDMI_SIMULATOR=$<BOOL:${APP_ENABLE_HDMI_SIMULATOR}>
 )
 
 target_link_libraries(${PROJECT_NAME}_platform
@@ -598,6 +659,7 @@ target_compile_definitions(${PROJECT_NAME}_core
         APP_FRAMEBUFFER_DEVICE="${APP_FRAMEBUFFER_DEVICE}"
         APP_DRM_DEVICE="${APP_DRM_DEVICE}"
         APP_DRM_CONNECTOR_ID=${APP_DRM_CONNECTOR_ID}
+        APP_ENABLE_HDMI_SIMULATOR=$<BOOL:${APP_ENABLE_HDMI_SIMULATOR}>
 )
 
 target_link_libraries(${PROJECT_NAME}_core

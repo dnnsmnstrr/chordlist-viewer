@@ -11,6 +11,7 @@
 #include "lvgl.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -39,8 +40,10 @@ public:
     DesktopSimulatorFrame& operator=(const DesktopSimulatorFrame&) = delete;
 
     lv_display_t* display() const;
+    SDL_Window* window() const;
     bool process_events();
     void bind_dark_mode(lv_subject_t* dark_mode_subject);
+    void set_secondary_window_exposed_handler(std::function<void()> handler);
 
 private:
     static void flush_cb(lv_display_t* display, const lv_area_t* area, uint8_t* px_map);
@@ -80,6 +83,7 @@ private:
     bool encoder_pressed_{false};
     bool dark_mode_{false};
     bool initialized_{false};
+    std::function<void()> secondary_window_exposed_handler_;
 };
 
 } // namespace app

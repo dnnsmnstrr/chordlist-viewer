@@ -21,7 +21,12 @@
 #include <algorithm>
 #include <cerrno>
 #include <cstdlib>
+#include <utility>
 #include <vector>
+
+#ifndef APP_ENABLE_HDMI_SIMULATOR
+#define APP_ENABLE_HDMI_SIMULATOR 0
+#endif
 
 #if !defined(_WIN32)
 #include <fcntl.h>
@@ -144,6 +149,14 @@ lv_display_t* DesktopSimulatorFrame::display() const {
     return initialized_ ? display_ : nullptr;
 }
 
+SDL_Window* DesktopSimulatorFrame::window() const {
+    return initialized_ ? window_ : nullptr;
+}
+
+void DesktopSimulatorFrame::set_secondary_window_exposed_handler(std::function<void()> handler) {
+    secondary_window_exposed_handler_ = std::move(handler);
+}
+
 bool DesktopSimulatorFrame::initialize_sdl() {
     SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "best");
     SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
@@ -152,9 +165,14 @@ bool DesktopSimulatorFrame::initialize_sdl() {
         return false;
     }
 
-    window_ = SDL_CreateWindow("Template App",
+    window_ = SDL_CreateWindow("Chordlist — Cardputer Simulator",
+#if APP_ENABLE_HDMI_SIMULATOR
+                               24,
+                               24,
+#else
                                SDL_WINDOWPOS_CENTERED,
                                SDL_WINDOWPOS_CENTERED,
+#endif
                                kWidth,
                                kHeight,
                                SDL_WINDOW_ALLOW_HIGHDPI);
@@ -394,18 +412,18 @@ void DesktopSimulatorFrame::enqueue_test_key(const std::string& key) {
     else if (key.size() == 1) keycode = static_cast<SDL_Keycode>(key[0]);
     if (keycode == SDLK_UNKNOWN) return;
 
-    SDL_Event event{};
-    event.type = SDL_KEYDOWN;
-    event.key.keysym.sym = keycode;
-    SDL_PushEvent(&event);
-    event.type = SDL_KEYUP;
-    SDL_PushEvent(&event);
-    if (key.size() == 1 && key[0] != '4' && key[0] >= 32 && key[0] <= 126) {
-        event = {};
-        event.type = SDL_TEXTINPUT;
-        event.text.text[0] = key[0];
-        event.text.text[1] = '\0';
-        SDL_PushEvent(&event);
+    if (!keypad_) return;
+    if (keycode == SDLK_SPACE) {
+        keypad_->emit_key(' ');
+        return;
+    }
+
+    const uint32_t control = map_control_key(keycode);
+    if (control != 0) {
+        keypad_->emit_key_state(control, true);
+        keypad_->emit_key_state(control, false);
+    } else if (key.size() == 1 && key[0] >= 32 && key[0] <= 126) {
+        keypad_->emit_key(static_cast<uint8_t>(key[0]));
     }
 }
 
@@ -416,7 +434,10 @@ void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) 
             return;
         case SDL_WINDOWEVENT:
             if (event.window.event == SDL_WINDOWEVENT_CLOSE) running = false;
-            if (event.window.event == SDL_WINDOWEVENT_EXPOSED) render();
+            if (event.window.event == SDL_WINDOWEVENT_EXPOSED) {
+                if (window_ && event.window.windowID == SDL_GetWindowID(window_)) render();
+                else if (secondary_window_exposed_handler_) secondary_window_exposed_handler_();
+            }
             if (event.window.event == SDL_WINDOWEVENT_LEAVE) update_pointer(0, 0, false);
             return;
         case SDL_MOUSEMOTION:

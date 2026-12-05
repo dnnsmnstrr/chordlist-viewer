@@ -7,9 +7,9 @@ Portal: <https://dev.cardputer.cc/#/upload>
 
 ## Package
 
-- Debian package path: `/Users/dennismuensterer/Developer/chordlist-viewer/dist/chordlist_0.1.0_rev24_arm64.deb`
+- Debian package path: `/Users/dennismuensterer/Developer/chordlist-viewer/dist/chordlist_0.1.0_rev26_arm64.deb`
 - Package: `chordlist-viewer`
-- Version: `0.1.0-rev24`
+- Version: `0.1.0-rev26`
 - Architecture: `arm64`
 - Maintainer: `CardputerZero User <local@localhost>`
 - APPLaunch desktop path: `/usr/share/APPLaunch/applications/chordlist_viewer.desktop`
@@ -27,6 +27,7 @@ Portal: <https://dev.cardputer.cc/#/upload>
 - One-line summary (maximum 80 characters): `Read chordlist song sheets on CardputerZero.`
 - Description: `A compact, read-only viewer for chordlist Markdown song files, with section headings and chord lines.`
 - Categories (maximum 6): TODO
+- Required runtime permission for HDMI song presentation: `external_display` (add during final store release preparation)
 
 ## Assets
 

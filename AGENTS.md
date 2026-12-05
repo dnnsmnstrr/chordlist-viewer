@@ -44,6 +44,7 @@ The package is written to `dist/`. Keep `app-builder.json`, package metadata, an
 - Song view: 4 and Backspace return to the list; 5/6 scroll; 7 opens the previous song; 8 skips to a random song.
 - Space toggles auto-scroll. The default interval is 2200 ms per line; R/− slows it and T/+ speeds it up.
 - Preserve UTF-8 titles and artist names. When metadata has no artist, use the immediate artist-folder name.
+- On CardputerZero, keep the 320 × 170 internal controls UI and mirror the active song into the HDMI presenter, detecting hotplug while the app is running. On desktop, simulate the HDMI presentation in a second SDL window by default and keep it synchronized with the active song and scrolling state.
 
 ## Repository hygiene
 

@@ -35,7 +35,8 @@
                 "FETCHCONTENT_BASE_DIR": "${sourceDir}/.cache/cp0-deps",
                 "CMAKE_INSTALL_PREFIX": "${sourceDir}/build/${presetName}/install",
                 "USE_DESKTOP": "OFF",
-                "APP_USE_DRM": "OFF"
+                "APP_USE_DRM": "OFF",
+                "APP_ENABLE_HDMI_PRESENTER": "ON"
             }
         },
         {

@@ -54,7 +54,10 @@
 #ifndef APP_USE_DRM
 #define APP_USE_DRM                        1
 #endif
-#define LV_USE_LINUX_DRM                   APP_USE_DRM
+#ifndef APP_ENABLE_HDMI_PRESENTER
+#define APP_ENABLE_HDMI_PRESENTER          0
+#endif
+#define LV_USE_LINUX_DRM                   (APP_USE_DRM || APP_ENABLE_HDMI_PRESENTER)
 #define LV_USE_LINUX_FBDEV                 1
 #define LV_LINUX_FBDEV_RENDER_MODE         LV_DISPLAY_RENDER_MODE_PARTIAL
 #define LV_LINUX_FBDEV_BUFFER_COUNT        0

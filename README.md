@@ -12,7 +12,11 @@ In a song, **5/6** scroll up/down, **7** opens the previous song, and **8** skip
 
 **Space** toggles auto-scroll, which starts at 2.2 seconds per line. Press **R** or **−** to slow it down and **T** or **+** to speed it up; each press changes the interval by 100 ms.
 
-The viewer requests CJK-capable Source Han/Noto fonts from the CardputerZero template font loader when a song line contains CJK characters; Latin lines use a compact 10 px font.
+The viewer uses a Unicode-capable font for non-ASCII song text so accents and curly punctuation render consistently.
+
+## Share songs over HDMI
+
+On a CardputerZero device build, the app opens a large song view on a connected HDMI display while the built-in screen stays available for navigation. It detects HDMI connections while running, so you can connect the display before or after launching **chordlist**. Selecting a song or scrolling on the Cardputer updates the HDMI view. The desktop simulator does not emulate HDMI hardware.
 
 ## Desktop simulator on Apple Silicon macOS
 
@@ -30,7 +34,15 @@ Launch it from the project root. To use your own song library, point `CHORDLIST_
 CHORDLIST_DIR="$HOME/path/to/Artists" ./build/darwin-arm64/Release/chordlist_viewer
 ```
 
-The simulator opens a CardputerZero mock window with an on-screen keyboard.
+The simulator opens a CardputerZero mock window with an on-screen keyboard and a second HDMI presentation preview. Use **CHORDLIST_HDMI_SIMULATOR_CAPTURE** to save the presentation window as a PNG when its contents update:
+
+```sh
+CHORDLIST_DIR="$HOME/path/to/Artists" \
+CHORDLIST_HDMI_SIMULATOR_CAPTURE="/tmp/chordlist-hdmi-preview.png" \
+./build/darwin-arm64/Release/chordlist_viewer
+```
+
+Set `-DAPP_ENABLE_HDMI_SIMULATOR=OFF` to run only the Cardputer mock.
 
 ## Build a CardputerZero package
 
@@ -44,6 +56,8 @@ brew install aarch64-unknown-linux-gnu
 cmake --preset cp0-cross -DAPP_DISPLAY_NAME=chordlist -DAPP_DEBIAN_REVISION=revN
 cmake --workflow --preset cp0-cross-package
 ```
+
+The CardputerZero preset enables the HDMI song view by default. To build without it, add `-DAPP_ENABLE_HDMI_PRESENTER=OFF` to the configure command.
 
 The first cross configure downloads the CardputerZero BSP/sysroot into `.cache/`. The package is written under `dist/`.
 

@@ -12,6 +12,7 @@
 #include <sys/stat.h>
 #include <cstdint>
 #include <cctype>
+#include <utility>
 
 #ifndef APP_SAMPLE_SONGS_DIR
 #define APP_SAMPLE_SONGS_DIR "assets/songs"
@@ -191,6 +192,23 @@ lv_obj_t* ChordlistViewer::create_screen() {
     return screen_;
 }
 
+void ChordlistViewer::set_presentation_listener(PresentationListener listener) {
+    presentation_listener_ = std::move(listener);
+    publish_presentation_state();
+}
+
+void ChordlistViewer::publish_presentation_state() {
+    if (!presentation_listener_) return;
+    SongPresentationState state;
+    state.showing_song = showing_song_;
+    state.title = showing_song_ ? current_song_.title : std::string{};
+    state.artist = showing_song_ ? current_song_.artist : std::string{};
+    state.chords = showing_song_ ? current_song_.chords : std::string{};
+    state.lines = showing_song_ ? current_song_.lines : std::vector<std::string>{};
+    state.scroll_line = showing_song_ ? scroll_line_ : 0;
+    presentation_listener_(state);
+}
+
 void ChordlistViewer::add_label(const std::string& text,
                                 int x,
                                 int y,
@@ -213,6 +231,7 @@ void ChordlistViewer::add_label(const std::string& text,
 
 void ChordlistViewer::render() {
     if (!screen_ || !content_) return;
+    publish_presentation_state();
     lv_obj_clean(content_);
 
     const std::string title = showing_song_ ? current_song_.title : "chordlist";

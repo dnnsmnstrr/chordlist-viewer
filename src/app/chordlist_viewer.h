@@ -5,15 +5,28 @@
 #include "asset_manager.h"
 
 #include <cstddef>
+#include <functional>
 #include <string>
 #include <vector>
 
 namespace app {
 
+struct SongPresentationState {
+    bool showing_song{false};
+    std::string title;
+    std::string artist;
+    std::string chords;
+    std::vector<std::string> lines;
+    size_t scroll_line{0};
+};
+
 class ChordlistViewer {
 public:
+    using PresentationListener = std::function<void(const SongPresentationState&)>;
+
     explicit ChordlistViewer(AssetManager& assets);
     lv_obj_t* create_screen();
+    void set_presentation_listener(PresentationListener listener);
 
     void previous();
     void next();
@@ -43,6 +56,7 @@ private:
     void auto_scroll_tick();
     static void auto_scroll_timer_cb(lv_timer_t* timer);
     void render();
+    void publish_presentation_state();
     void add_label(const std::string& text,
                    int x,
                    int y,
@@ -75,6 +89,7 @@ private:
     const lv_font_t* title_font_{nullptr};
     const lv_font_t* unicode_font_{nullptr};
     const lv_font_t* unicode_title_font_{nullptr};
+    PresentationListener presentation_listener_;
 };
 
 } // namespace app

@@ -9,6 +9,7 @@
 #include "application_config.h"
 #include "asset_manager.h"
 #include "chordlist_viewer.h"
+#include "hdmi_presenter.h"
 #include "logger.h"
 #include "linux_input.h"
 #include "base_viewmodel.h"
@@ -370,7 +371,20 @@ int Application::run() {
     simulator_frame.bind_dark_mode(view_model.dark_mode_subject());
 #endif
 
+    HdmiPresenter hdmi_presenter(assets
+#if USE_DESKTOP
+                                 , simulator_frame.window()
+#endif
+                                 );
+#if USE_DESKTOP
+    simulator_frame.set_secondary_window_exposed_handler([&hdmi_presenter]() {
+        hdmi_presenter.desktop_window_exposed();
+    });
+#endif
     ChordlistViewer viewer(assets);
+    viewer.set_presentation_listener([&hdmi_presenter](const SongPresentationState& state) {
+        hdmi_presenter.update(state);
+    });
     lv_screen_load(viewer.create_screen());
     ChordlistKeyRouter key_router(viewer, view_model);
 
