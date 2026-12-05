@@ -1,6 +1,7 @@
 #include "song_format.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <sstream>
 
@@ -19,18 +20,47 @@ std::string trim(std::string value) {
     return value;
 }
 
+bool note_name(const std::string &text) {
+    if (text.empty() || std::string("ABCDEFGabcdefg").find(text[0]) == std::string::npos) return false;
+    return text.size() == 1 || (text.size() == 2 && (text[1] == '#' || text[1] == 'b'));
+}
+
+bool chord_quality(const std::string &quality) {
+    static constexpr std::array<const char *, 59> qualities = {
+        "", "m", "min", "minor", "maj", "major", "M", "5",
+        "m6", "min6", "6", "69", "6/9", "m7", "min7", "minor7",
+        "7", "maj7", "major7", "M7", "mMaj7", "mM7", "minmaj7",
+        "dim", "dim7", "o", "o7", "m7b5", "ø", "ø7", "aug", "+",
+        "aug7", "+7", "sus", "sus2", "sus4", "7sus2", "7sus4",
+        "m9", "min9", "9", "maj9", "M9", "m11", "min11", "11",
+        "maj11", "M11", "m13", "min13", "13", "maj13", "M13",
+        "add2", "add4", "add9", "add11", "7b5"
+    };
+    if (std::find_if(qualities.begin(), qualities.end(), [&quality](const char *candidate) {
+            return quality == candidate;
+        }) != qualities.end()) return true;
+
+    static constexpr std::array<const char *, 9> altered_dominants = {
+        "7#5", "7b9", "7#9", "7b13", "7#11", "9b5", "9#5", "9b9", "9#9"
+    };
+    return std::find_if(altered_dominants.begin(), altered_dominants.end(), [&quality](const char *candidate) {
+        return quality == candidate;
+    }) != altered_dominants.end();
+}
+
 bool chord_token(const std::string &word) {
     if (word.empty()) return false;
-    size_t i = 0;
-    if (word[i] == '(' || word[i] == '[') ++i;
-    if (i >= word.size() || std::string("ABCDEFGabcdefg").find(word[i]) == std::string::npos) return false;
-    ++i;
-    if (i < word.size() && (word[i] == '#' || word[i] == 'b')) ++i;
-    for (; i < word.size(); ++i) {
-        const char c = word[i];
-        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '#' || c == 'b' || c == '/' || c == '+' || c == '-')) return false;
-    }
-    return true;
+    size_t root_end = 1;
+    if (word.size() > root_end && (word[root_end] == '#' || word[root_end] == 'b')) ++root_end;
+    if (!note_name(word.substr(0, root_end))) return false;
+
+    const std::string suffix = word.substr(root_end);
+    if (chord_quality(suffix)) return true;
+
+    const auto bass_separator = suffix.rfind('/');
+    if (bass_separator == std::string::npos) return false;
+    return chord_quality(suffix.substr(0, bass_separator)) &&
+           note_name(suffix.substr(bass_separator + 1));
 }
 
 std::string color_chords(const std::string &text, char open, char close) {

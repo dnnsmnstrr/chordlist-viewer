@@ -59,8 +59,7 @@ private:
     lv_obj_t* artist_label_{nullptr};
     lv_obj_t* chords_label_{nullptr};
     lv_obj_t* rule_{nullptr};
-    lv_obj_t* footer_label_{nullptr};
-    std::array<lv_obj_t*, 9> lyric_labels_{};
+    std::array<lv_obj_t*, 10> lyric_labels_{};
     const lv_font_t* title_font_{nullptr};
     const lv_font_t* meta_font_{nullptr};
     const lv_font_t* lyric_font_{nullptr};

@@ -317,8 +317,8 @@ bool HdmiPresenter::initialize_layout() {
     lv_obj_set_style_bg_opa(rule_, LV_OPA_COVER, 0);
 
     const int32_t lyrics_top = rule_y + static_cast<int32_t>(20.0F * scale_);
-    const int32_t footer_y = height_ - static_cast<int32_t>(32.0F * scale_);
-    const int32_t row_height = std::max<int32_t>(28, (footer_y - lyrics_top) /
+    const int32_t lyrics_bottom = height_ - static_cast<int32_t>(16.0F * scale_);
+    const int32_t row_height = std::max<int32_t>(28, (lyrics_bottom - lyrics_top) /
                                                        static_cast<int32_t>(lyric_labels_.size()));
     for (size_t i = 0; i < lyric_labels_.size(); ++i) {
         lyric_labels_[i] = create_label(screen_, lyric_font_, kText);
@@ -327,12 +327,6 @@ bool HdmiPresenter::initialize_layout() {
                        lyrics_top + static_cast<int32_t>(i) * row_height);
         lv_obj_set_size(lyric_labels_[i], width_ - margin * 2, row_height - 4);
     }
-
-    footer_label_ = create_label(screen_, meta_font_, kMuted);
-    lv_label_set_text(footer_label_, USE_DESKTOP ? "CHORDLIST  |  HDMI PRESENTATION PREVIEW"
-                                                 : "CHORDLIST  |  NAVIGATE ON CARDPUTER");
-    lv_obj_set_pos(footer_label_, margin, footer_y);
-    lv_obj_set_size(footer_label_, width_ - margin * 2, static_cast<int32_t>(24.0F * scale_));
     return true;
 }
 
@@ -353,7 +347,6 @@ void HdmiPresenter::toggle_light_mode() {
     lv_obj_set_style_text_color(title_label_, lv_color_hex(accent), 0);
     lv_obj_set_style_text_color(artist_label_, lv_color_hex(muted), 0);
     lv_obj_set_style_text_color(chords_label_, lv_color_hex(accent), 0);
-    lv_obj_set_style_text_color(footer_label_, lv_color_hex(muted), 0);
     lv_obj_set_style_bg_color(rule_, lv_color_hex(light_mode_ ? 0xCAD3DC : 0x304455), 0);
     for (auto* label : lyric_labels_) {
         lv_obj_set_style_text_color(label, lv_color_hex(text), 0);
