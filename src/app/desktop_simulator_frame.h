@@ -12,6 +12,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 struct SDL_Renderer;
@@ -51,6 +52,8 @@ private:
     bool initialize_display();
     bool load_shell_textures(const AssetManager& assets);
     SDL_Texture* load_png_texture(const char* path);
+    void read_test_control();
+    void enqueue_test_key(const std::string& key);
     void handle_event(const SDL_Event& event, bool& running);
     void update_pointer(int32_t window_x, int32_t window_y, bool pressed);
     void emit_physical_key(int32_t sdl_key, bool pressed);
@@ -68,6 +71,8 @@ private:
     lv_observer_t* theme_observer_{nullptr};
     std::unique_ptr<DesktopVirtualKeypad> keypad_;
     std::vector<uint32_t> framebuffer_;
+    std::string control_buffer_;
+    int control_fd_{-1};
     int32_t pointer_x_{0};
     int32_t pointer_y_{0};
     int16_t encoder_diff_{0};

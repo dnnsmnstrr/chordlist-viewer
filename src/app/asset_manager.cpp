@@ -184,6 +184,28 @@ lv_font_t* AssetManager::load_standard_font(uint32_t size, StandardFontWeight we
 #endif
 }
 
+lv_font_t* AssetManager::load_unicode_font(uint32_t size) {
+#if USE_DESKTOP
+    // The simulator's built-in Montserrat fonts cover basic ASCII only. Prefer
+    // common system fonts with broad Unicode coverage when displaying song data.
+    static const char* candidates[] = {
+        "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+        "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+        "C:/Windows/Fonts/arial.ttf",
+    };
+    for (const char* path : candidates) {
+        if (path_exists(path)) {
+            if (auto* font = load_font(path, size)) return font;
+        }
+    }
+    return nullptr;
+#else
+    return load_standard_font(size, StandardFontWeight::Regular);
+#endif
+}
+
 void AssetManager::add_root_if_valid(std::filesystem::path path) {
     if (path.empty()) {
         return;

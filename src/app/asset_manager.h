@@ -38,6 +38,7 @@ public:
     std::filesystem::path resolve_font(const std::filesystem::path& file_name) const;
 
     lv_font_t* load_font(const std::filesystem::path& file_name, uint32_t size);
+    lv_font_t* load_unicode_font(uint32_t size);
     lv_font_t* load_standard_font(uint32_t size,
                                   StandardFontWeight weight = StandardFontWeight::Bold);
 

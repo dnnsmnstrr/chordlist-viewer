@@ -73,6 +73,8 @@ private:
     chordlist::Song current_song_;
     const lv_font_t* body_font_{nullptr};
     const lv_font_t* title_font_{nullptr};
+    const lv_font_t* unicode_font_{nullptr};
+    const lv_font_t* unicode_title_font_{nullptr};
 };
 
 } // namespace app

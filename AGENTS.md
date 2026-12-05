@@ -26,6 +26,8 @@ CHORDLIST_DIR="$HOME/path/to/Artists" ./build/darwin-arm64/Release/chordlist_vie
 
 The simulator uses source-tree shell assets and config paths embedded at configure time. After moving the checkout, reconfigure and rebuild from the new path before launching.
 
+For repeatable Unicode UI checks, run `scripts/run-unicode-fixture.sh`. While it is open, `scripts/send-simulator-key.sh <key>` sends an input such as `down`, `tab`, `enter`, or a printable key; use `capture` to refresh the screenshot. The launcher writes the 320 × 170 LVGL display to `$TMPDIR/chordlist-viewer-simulator.png` and removes the fixture when closed. Use `$TMPDIR/chordlist-viewer-simulator-path` to locate the active control fixture.
+
 CardputerZero ARM64 package:
 
 ```sh

@@ -71,10 +71,7 @@ bool contains_unicode(const std::string& text) {
         if (i + length > text.size()) break;
         for (size_t j = 1; j < length; ++j)
             codepoint = (codepoint << 6) | (static_cast<unsigned char>(text[i + j]) & 0x3F);
-        if ((codepoint >= 0x2E80 && codepoint <= 0x9FFF) ||
-            (codepoint >= 0xF900 && codepoint <= 0xFAFF) ||
-            (codepoint >= 0x3040 && codepoint <= 0x30FF) ||
-            (codepoint >= 0xAC00 && codepoint <= 0xD7AF)) return true;
+        if (codepoint > 0x7F) return true;
         i += length;
     }
     return false;
@@ -86,8 +83,12 @@ ChordlistViewer::ChordlistViewer(AssetManager& assets) {
     std::srand(static_cast<unsigned>(std::time(nullptr)));
     body_font_ = assets.load_standard_font(10, StandardFontWeight::Regular);
     title_font_ = assets.load_standard_font(14, StandardFontWeight::Regular);
+    unicode_font_ = assets.load_unicode_font(10);
+    unicode_title_font_ = assets.load_unicode_font(14);
     if (!body_font_) body_font_ = &lv_font_montserrat_10;
     if (!title_font_) title_font_ = &lv_font_montserrat_14;
+    if (!unicode_font_) unicode_font_ = title_font_;
+    if (!unicode_title_font_) unicode_title_font_ = title_font_;
     if (const char* configured = std::getenv("CHORDLIST_DIR"); configured && *configured) {
         song_folder_ = configured;
     } else {
@@ -215,9 +216,13 @@ void ChordlistViewer::render() {
     lv_obj_clean(content_);
 
     const std::string title = showing_song_ ? current_song_.title : "chordlist";
-    add_label(title, 8, 3, showing_song_ ? 198 : 92, 18, 0xF4C95D, title_font_);
+    add_label(title, 8, 3, showing_song_ ? 198 : 92, 18, 0xF4C95D,
+              showing_song_ && contains_unicode(title) ? unicode_title_font_ : title_font_);
     if (showing_song_) {
-        add_label(current_song_.artist, 204, 7, 104, 16, 0x9FB3C8, &lv_font_montserrat_10, false, LV_TEXT_ALIGN_RIGHT);
+        const auto* artist_font = contains_unicode(current_song_.artist)
+                                      ? unicode_font_
+                                      : &lv_font_montserrat_10;
+        add_label(current_song_.artist, 204, 7, 104, 16, 0x9FB3C8, artist_font, false, LV_TEXT_ALIGN_RIGHT);
     } else {
         std::string mode_label = list_mode_ == ListMode::Artist ? "ARTIST" :
                                  list_mode_ == ListMode::Title ? "TITLE" :
@@ -270,7 +275,7 @@ void ChordlistViewer::render() {
                 lv_label_set_long_mode(item, LV_LABEL_LONG_DOT);
                 lv_obj_set_pos(item, 12, y + 2);
                 lv_obj_set_size(item, 296, 18);
-                lv_obj_set_style_text_font(item, contains_unicode(row_text) ? title_font_ : body_font_, 0);
+                lv_obj_set_style_text_font(item, contains_unicode(row_text) ? unicode_font_ : body_font_, 0);
                 lv_obj_set_style_text_color(item, lv_color_hex(focused ? 0xFFFFFF : 0xB7C7D6), 0);
             }
         }
@@ -285,7 +290,7 @@ void ChordlistViewer::render() {
         (current_song_.chords.empty() ? "" : "  |  " + current_song_.chords) +
         (auto_scroll_enabled_ ? "  |  AUTO" : "") + "  |  " +
         std::to_string(auto_scroll_interval_ms_) + "ms";
-    add_label(byline, 8, 26, 304, 14, 0x9FB3C8, contains_unicode(byline) ? title_font_ : body_font_);
+    add_label(byline, 8, 26, 304, 14, 0x9FB3C8, contains_unicode(byline) ? unicode_font_ : body_font_);
     const size_t visible = 6;
     for (size_t row = 0; row < visible && scroll_line_ + row < current_song_.lines.size(); ++row) {
         const auto& source_line = current_song_.lines[scroll_line_ + row];
@@ -296,7 +301,7 @@ void ChordlistViewer::render() {
         lv_label_set_long_mode(line, LV_LABEL_LONG_CLIP);
         lv_obj_set_pos(line, 10, 44 + static_cast<int>(row) * 17);
         lv_obj_set_size(line, 300, 16);
-        lv_obj_set_style_text_font(line, contains_unicode(source_line) ? title_font_ : body_font_, 0);
+        lv_obj_set_style_text_font(line, contains_unicode(source_line) ? unicode_font_ : body_font_, 0);
         lv_obj_set_style_text_color(line, lv_color_hex(0xE7EDF2), 0);
     }
     const char* song_hints[] = {"4 BACK", "5 UP", "6 DOWN", "7 PREV", "8 SKIP"};

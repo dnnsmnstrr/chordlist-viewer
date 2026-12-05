@@ -12,13 +12,22 @@
 #include "desktop_virtual_keypad.h"
 #include "linux_input.h"
 #include "logger.h"
+#include "screenshot_service.h"
 #include "theme.h"
 
 #include <SDL.h>
 #include <png.h>
 
 #include <algorithm>
+#include <cerrno>
+#include <cstdlib>
 #include <vector>
+
+#if !defined(_WIN32)
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 namespace app {
 namespace {
@@ -86,9 +95,26 @@ DesktopSimulatorFrame::DesktopSimulatorFrame(const AssetManager& assets) {
     if (!initialized_) {
         LOG_ERROR("failed to initialize desktop SDL compositor");
     }
+#if !defined(_WIN32)
+    if (const char* path = std::getenv("CHORDLIST_SIMULATOR_CONTROL_FIFO"); path && *path) {
+        if (mkfifo(path, 0600) != 0 && errno != EEXIST) {
+            LOG_WARN("could not create simulator control FIFO {}", path);
+        }
+        control_fd_ = open(path, O_RDWR | O_NONBLOCK);
+        if (control_fd_ < 0) {
+            LOG_WARN("could not open simulator control FIFO {}", path);
+        }
+    }
+#endif
 }
 
 DesktopSimulatorFrame::~DesktopSimulatorFrame() {
+#if !defined(_WIN32)
+    if (control_fd_ >= 0) {
+        close(control_fd_);
+        control_fd_ = -1;
+    }
+#endif
     if (theme_observer_) {
         lv_observer_remove(theme_observer_);
         theme_observer_ = nullptr;
@@ -323,11 +349,64 @@ bool DesktopSimulatorFrame::process_events() {
     }
 
     bool running = true;
+    read_test_control();
     SDL_Event event{};
     while (SDL_PollEvent(&event)) {
         handle_event(event, running);
     }
     return running;
+}
+
+void DesktopSimulatorFrame::read_test_control() {
+#if !defined(_WIN32)
+    if (control_fd_ < 0) return;
+    char buffer[128];
+    const auto count = read(control_fd_, buffer, sizeof(buffer));
+    if (count <= 0) return;
+    control_buffer_.append(buffer, static_cast<std::size_t>(count));
+    std::size_t newline = 0;
+    while ((newline = control_buffer_.find('\n')) != std::string::npos) {
+        const auto key = control_buffer_.substr(0, newline);
+        control_buffer_.erase(0, newline + 1);
+        if (key == "capture") {
+            const auto result = platform::screenshot::capture_active_screen();
+            if (result.success) LOG_INFO("simulator screen captured: {}", result.path);
+            else LOG_WARN("simulator capture failed: {}", result.error);
+        } else if (!key.empty()) {
+            enqueue_test_key(key);
+        }
+    }
+#endif
+}
+
+void DesktopSimulatorFrame::enqueue_test_key(const std::string& key) {
+    SDL_Keycode keycode = SDLK_UNKNOWN;
+    if (key == "up") keycode = SDLK_UP;
+    else if (key == "down") keycode = SDLK_DOWN;
+    else if (key == "left") keycode = SDLK_LEFT;
+    else if (key == "right") keycode = SDLK_RIGHT;
+    else if (key == "enter") keycode = SDLK_RETURN;
+    else if (key == "tab") keycode = SDLK_TAB;
+    else if (key == "backspace") keycode = SDLK_BACKSPACE;
+    else if (key == "escape") keycode = SDLK_ESCAPE;
+    else if (key == "delete") keycode = SDLK_DELETE;
+    else if (key == "space") keycode = SDLK_SPACE;
+    else if (key.size() == 1) keycode = static_cast<SDL_Keycode>(key[0]);
+    if (keycode == SDLK_UNKNOWN) return;
+
+    SDL_Event event{};
+    event.type = SDL_KEYDOWN;
+    event.key.keysym.sym = keycode;
+    SDL_PushEvent(&event);
+    event.type = SDL_KEYUP;
+    SDL_PushEvent(&event);
+    if (key.size() == 1 && key[0] != '4' && key[0] >= 32 && key[0] <= 126) {
+        event = {};
+        event.type = SDL_TEXTINPUT;
+        event.text.text[0] = key[0];
+        event.text.text[1] = '\0';
+        SDL_PushEvent(&event);
+    }
 }
 
 void DesktopSimulatorFrame::handle_event(const SDL_Event& event, bool& running) {

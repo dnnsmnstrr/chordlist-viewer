@@ -12,6 +12,7 @@
 #include "logger.h"
 #include "linux_input.h"
 #include "base_viewmodel.h"
+#include "screenshot_service.h"
 #include "theme.h"
 
 #include <cstdlib>
@@ -385,12 +386,19 @@ int Application::run() {
 
     LOG_INFO("LVGL app started at {}x{}", lv_display_get_horizontal_resolution(display),
              lv_display_get_vertical_resolution(display));
+    bool initial_capture_done = false;
     while (running
 #if USE_DESKTOP
            && simulator_frame.process_events()
 #endif
     ) {
         lv_timer_handler();
+        if (!initial_capture_done && std::getenv("CHORDLIST_SIMULATOR_CAPTURE")) {
+            const auto capture = platform::screenshot::capture_active_screen();
+            if (capture.success) LOG_INFO("initial simulator screen captured: {}", capture.path);
+            else LOG_WARN("initial simulator capture failed: {}", capture.error);
+            initial_capture_done = true;
+        }
         lv_delay_ms(5);
     }
 

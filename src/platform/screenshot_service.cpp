@@ -145,15 +145,21 @@ CaptureResult capture_active_screen() {
         return result;
     }
 
-    const auto directory = screenshot_directory();
+    std::filesystem::path path;
+    if (const char* override_path = std::getenv("CHORDLIST_SIMULATOR_CAPTURE");
+        override_path && override_path[0] != '\0') {
+        path = override_path;
+    } else {
+        path = screenshot_directory() / timestamp_filename();
+    }
+    const auto directory = path.parent_path();
     std::error_code filesystem_error;
-    std::filesystem::create_directories(directory, filesystem_error);
+    if (!directory.empty()) std::filesystem::create_directories(directory, filesystem_error);
     if (filesystem_error) {
         result.error = "Unable to create screenshot directory: " + filesystem_error.message();
         return result;
     }
 
-    const auto path = directory / timestamp_filename();
     lv_draw_buf_t* snapshot = lv_snapshot_take(screen, LV_COLOR_FORMAT_ARGB8888);
     if (!snapshot) {
         result.error = "LVGL snapshot failed";
